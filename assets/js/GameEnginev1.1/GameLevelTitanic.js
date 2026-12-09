@@ -70,7 +70,9 @@ class GameLevelTitanic {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
-    this.layout = screenLayout(this.gameEnv.innerWidth, this.gameEnv.innerHeight);
+    // Record the size now so the first update() keeps the staggered drop-in targets.
+    this.size = { w: this.gameEnv.innerWidth, h: this.gameEnv.innerHeight };
+    this.layout = screenLayout(this.size.w, this.size.h);
     this.setStage(0);
   }
 
@@ -129,7 +131,9 @@ class GameLevelTitanic {
       dropped.forEach((dot, i) => target(dot, droppedGrid.slots[i], radius, 0.45, i));
       return;
     }
-    this.tree = treeGeometry(plot, this.leaves.map((leaf) => leaf.passengers.length));
+    // Inset below the title row so the root node and leaf outlines stay inside the card.
+    const treeArea = { x: plot.x + 10, y: plot.y + 30, w: plot.w - 20, h: plot.h - 34 };
+    this.tree = treeGeometry(treeArea, this.leaves.map((leaf) => leaf.passengers.length));
     const byId = new Map(this.dots.map((dot) => [dot.p.id, dot]));
     this.leaves.forEach((leaf, leafIndex) => {
       // Survivors first, so each leaf fills from the bottom like a water level.
@@ -225,15 +229,16 @@ class GameLevelTitanic {
 
   drawTabs() {
     const { tabs } = this.layout;
-    const nextWidth = 112;
+    const { wide } = this.layout;
+    const nextWidth = wide ? 112 : 70;
     const tabWidth = Math.min(120, (tabs.w - nextWidth - 8) / STAGES.length - 6);
     STAGES.forEach((stage, i) => {
       const rect = { x: tabs.x + i * (tabWidth + 6), y: tabs.y, w: tabWidth, h: tabs.h };
-      this.button(rect, stage.label, () => this.setStage(i), { active: i === this.stage });
+      this.button(rect, wide ? stage.label : stage.shortLabel, () => this.setStage(i), { active: i === this.stage });
     });
     const last = this.stage === STAGES.length - 1;
     this.button({ x: tabs.x + tabs.w - nextWidth, y: tabs.y, w: nextWidth, h: tabs.h },
-      last ? 'Start over' : 'Next ▶', () => this.setStage(last ? 0 : this.stage + 1), { accent: true });
+      last ? 'Restart' : 'Next ▶', () => this.setStage(last ? 0 : this.stage + 1), { accent: true });
   }
 
   drawPlot() {
@@ -280,8 +285,15 @@ class GameLevelTitanic {
     tree.leaves.forEach((leaf, i) => {
       const { sex, pclass, passengers } = this.leaves[i];
       const inPath = this.stage === 3 && sex === this.profile.sex && pclass === this.profile.pclass;
-      this.text(`${ordinal(pclass)} ${percent(survivalStats(passengers).rate)}`, leaf.centerX, leaf.labelY,
-        { size: 11, align: 'center', weight: 600, color: inPath ? COLORS.accent : COLORS.text });
+      const style = { size: 11, align: 'center', weight: 600, color: inPath ? COLORS.accent : COLORS.text };
+      const rate = percent(survivalStats(passengers).rate);
+      if (leaf.rect.w >= 64) {
+        this.text(`${ordinal(pclass)} ${rate}`, leaf.centerX, leaf.labelY, style);
+      } else {
+        // Thin leaves (phones) stack class over rate so neighbouring labels don't run together.
+        this.text(ordinal(pclass), leaf.centerX, leaf.labelY - 6, { ...style, size: 10 });
+        this.text(rate, leaf.centerX, leaf.labelY + 5, { ...style, size: 10 });
+      }
       if (inPath) {
         ctx.strokeStyle = COLORS.accent;
         ctx.lineWidth = 2;
@@ -448,15 +460,15 @@ class GameLevelTitanic {
 
   button(rect, label, onClick, { active = false, accent = false, size = 13 } = {}) {
     const { ctx } = this;
-    const hovered = this.buttonAt(this.pointer) === null && this.pointer
-      && this.pointer.x >= rect.x && this.pointer.x <= rect.x + rect.w && this.pointer.y >= rect.y && this.pointer.y <= rect.y + rect.h;
+    const point = this.pointer;
+    const hovered = point && point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
     ctx.fillStyle = active || accent ? COLORS.accent : hovered ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.07)';
     this.roundRect(rect.x, rect.y, rect.w, rect.h, rect.h / 2);
     ctx.fill();
     this.text(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + size * 0.35, {
       size, weight: 600, align: 'center', color: active || accent ? COLORS.seaTop : COLORS.text,
     });
-    this.buttons.push({ ...rect, onClick });
+    this.buttons.push({ ...rect, label, onClick });
   }
 
   card(rect) {

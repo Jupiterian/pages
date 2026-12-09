@@ -4,12 +4,12 @@
  * passenger dot sits in a grid or a decision-tree leaf.
  */
 
-/** Demo steps, in the same order as the lesson below the demo. */
+/** Demo steps, in the same order as the lesson below the demo; narrow canvases use shortLabel. */
 export const STAGES = [
-  { key: 'data', label: '1 Data' },
-  { key: 'clean', label: '2 Clean' },
-  { key: 'train', label: '3 Train' },
-  { key: 'predict', label: '4 Predict' },
+  { key: 'data', label: '1 Data', shortLabel: 'Data' },
+  { key: 'clean', label: '2 Clean', shortLabel: 'Clean' },
+  { key: 'train', label: '3 Train', shortLabel: 'Train' },
+  { key: 'predict', label: '4 Predict', shortLabel: 'Predict' },
 ];
 
 /** Narrower canvases stack the panel under the plot instead of beside it. */
@@ -88,7 +88,7 @@ export function gridSlots(count, rect, { cell = fitCell(count, rect.w, rect.h), 
  * @param {number[]} leafCounts passengers in each of the six leaves
  */
 export function treeGeometry(plot, leafCounts) {
-  const header = Math.max(64, Math.min(108, plot.h * 0.32));
+  const header = Math.max(60, Math.min(96, plot.h * 0.3));
   const rootY = plot.y + header * 0.12;
   const sexY = plot.y + header * 0.48;
   const leafLabelY = plot.y + header * 0.84;
