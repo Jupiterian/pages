@@ -1,64 +1,49 @@
-// Titanic GameRunner demo at the top of /ml/titanic: its numbers must match the
-// notebook's pandas results, and the level must run through every step.
+// "Would you survive the Titanic?" GameRunner game at the top of /ml/titanic:
+// its data must match the notebook's pandas results, its decision tree must be
+// learned the way sklearn's is, and the level must play through on a canvas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { decodePassengers, isCleanRow, survivalStats } from '../assets/js/GameEnginev1.1/TitanicData.js';
 import {
-  decodePassengers, isCleanRow, dropReason, survivalStats, treeLeaves,
-  predictSurvival, bestImprovement, MIN_MATCHES,
-} from '../assets/js/GameEnginev1.1/TitanicData.js';
-import { fitCell, gridSlots, screenLayout, treeGeometry } from '../assets/js/GameEnginev1.1/TitanicDemoLayout.js';
+  buildDecisionTree, classifyLeaf, deepestPath, giniImpurity, isLeaf, leafFor, treeAccuracy, MAX_DEPTH,
+} from '../assets/js/GameEnginev1.1/TitanicTree.js';
 import GameLevelTitanic from '../assets/js/GameEnginev1.1/GameLevelTitanic.js';
 
 const passengers = decodePassengers();
 const clean = passengers.filter(isCleanRow);
+const tree = buildDecisionTree(clean);
 
 test('decoded rows match seaborn titanic and the notebook dropna()', () => {
   assert.equal(passengers.length, 891);
   assert.equal(survivalStats(passengers).survived, 342);
-  assert.equal(passengers.filter((p) => dropReason(p) === 'missing age').length, 177);
   assert.equal(clean.length, 712);
   assert.equal(survivalStats(clean).survived, 288);
 });
 
-test('tree leaves split clean rows by sex, then class', () => {
-  const leaves = treeLeaves(clean);
-  assert.deepEqual(leaves.map((l) => l.passengers.length), [83, 74, 102, 101, 99, 253]);
-  assert.equal(Math.round(survivalStats(leaves[0].passengers).rate * 100), 96);
+test('gini impurity is 0 for a pure group and 0.5 for an even split', () => {
+  assert.equal(giniImpurity([{ survived: true }, { survived: true }]), 0);
+  assert.equal(giniImpurity([{ survived: true }, { survived: false }]), 0.5);
 });
 
-test('prediction drops minor features when too few passengers match', () => {
-  const girl = predictSurvival(clean, { sex: 'female', pclass: 1, ageGroup: 'child', alone: false });
-  assert.deepEqual(girl.droppedFeatures, ['ageGroup', 'alone']);
-  assert.ok(girl.count >= MIN_MATCHES);
-  const man = predictSurvival(clean, { sex: 'male', pclass: 3, ageGroup: 'adult', alone: true });
-  assert.deepEqual(man.droppedFeatures, []);
-  assert.equal(man.count, 186);
+test('the tree first asks about sex, then class for women and age for men', () => {
+  assert.equal(tree.feature.id, 'female');
+  assert.equal(tree.yes.feature.id, 'third');
+  assert.equal(tree.no.feature.id, 'child');
+  assert.equal(deepestPath(tree), MAX_DEPTH);
 });
 
-test('improvement only suggests changes a traveller can make, and only when they help', () => {
-  const tip = bestImprovement(clean, { sex: 'male', pclass: 3, ageGroup: 'adult', alone: true });
-  assert.equal(tip.feature, 'pclass');
-  assert.equal(tip.value, 1);
-  assert.equal(bestImprovement(clean, { sex: 'female', pclass: 1, ageGroup: 'adult', alone: false }), null);
+test('each leaf classifies by its majority, and a tie does not survive', () => {
+  assert.deepEqual(classifyLeaf({ count: 83, survived: 80 }).survives, true);
+  assert.deepEqual(classifyLeaf({ count: 318, survived: 35 }).survives, false);
+  assert.equal(classifyLeaf({ count: 10, survived: 5 }).survives, false);
 });
 
-test('grid cells fit inside their rectangle', () => {
-  const rect = { x: 10, y: 20, w: 300, h: 200 };
-  const cell = fitCell(891, rect.w, rect.h);
-  const { slots } = gridSlots(891, rect, { cell });
-  for (const slot of slots) {
-    assert.ok(slot.x >= rect.x && slot.x <= rect.x + rect.w && slot.y >= rect.y && slot.y <= rect.y + rect.h);
-  }
-});
-
-test('layout stacks the panel under the plot on narrow canvases', () => {
-  assert.equal(screenLayout(1000, 560).wide, true);
-  const narrow = screenLayout(380, 560);
-  assert.equal(narrow.wide, false);
-  assert.ok(narrow.panel.y > narrow.plot.y + narrow.plot.h);
-  const tree = treeGeometry(narrow.plot, [83, 74, 102, 101, 99, 253]);
-  assert.equal(tree.leaves.length, 6);
-  assert.ok(tree.cell >= 1);
+test('the tree classifies 81.3% of the passengers it learned from', () => {
+  assert.equal(Math.round(treeAccuracy(tree, clean) * 1000), 813);
+  const secondClassBoy = clean.find((p) => p.sex === 'male' && p.pclass === 2 && p.age < 13);
+  const leaf = leafFor(tree, secondClassBoy);
+  assert.ok(isLeaf(leaf));
+  assert.deepEqual([leaf.survived, leaf.count], [12, 12]);
 });
 
 /** A canvas whose 2D context accepts every drawing call. */
@@ -82,40 +67,56 @@ function fakeCanvas(width) {
   return { canvas, ctx };
 }
 
-function runLevel(width, height) {
+function playLevel(width) {
   globalThis.window = { devicePixelRatio: 2 };
   const { canvas, ctx } = fakeCanvas(width);
-  const level = new GameLevelTitanic({ canvas, ctx, innerWidth: width, innerHeight: height });
+  const level = new GameLevelTitanic({ canvas, ctx, innerWidth: width, innerHeight: 560 });
   level.initialize();
   const frames = (count) => { for (let i = 0; i < count; i++) level.update(); };
   const click = (label) => {
     const button = level.buttons.find((b) => b.label === label);
     assert.ok(button, `button "${label}" is drawn`);
     canvas.listeners.pointerdown({ clientX: button.x + button.w / 2, clientY: button.y + button.h / 2 });
-    frames(90);
+    frames(5);
   };
-  return { level, canvas, frames, click };
+  /** Answer whatever the tree asks, as the given passenger would. */
+  const answerAs = (passenger) => {
+    while (level.screen === 'question') click(level.node.feature.test(passenger) ? 'Yes' : 'No');
+  };
+  frames(5);
+  return { level, canvas, frames, click, answerAs };
 }
 
 for (const [name, width] of [['wide', 960], ['narrow', 380]]) {
-  test(`level steps through every stage on a ${name} canvas`, () => {
-    const { level, canvas, frames, click } = runLevel(width, 560);
-    frames(120);
+  test(`a ${name} game follows the tree to both verdicts`, () => {
+    const { level, canvas, frames, click, answerAs } = playLevel(width);
     assert.equal(canvas.width, width * 2, 'canvas draws at the device pixel ratio');
-    click('Next ▶');
-    assert.equal(level.stage, 1);
-    click(width >= 720 ? '3 Train' : 'Train');
-    assert.equal(level.stage, 2);
-    click('Next ▶');
-    assert.equal(level.stage, 3);
 
-    click('1st');
-    assert.equal(level.profile.pclass, 1);
-    assert.equal(level.prediction.count, 54);
-    click('Restart');
-    assert.equal(level.stage, 0);
+    click('Board the ship ▶');
+    answerAs({ sex: 'male', pclass: 3, age: 30, alone: true });
+    assert.equal(level.path.length, 3);
+    assert.deepEqual([level.verdict.survived, level.verdict.count, level.verdict.survives], [35, 318, false]);
+    frames(120);
+    assert.equal(Math.round(level.shownRate * 100), 11);
+
+    click('Play again ↺');
+    click('Board the ship ▶');
+    answerAs({ sex: 'female', pclass: 1, age: 30, alone: false });
+    assert.deepEqual([level.verdict.survived, level.verdict.count, level.verdict.survives], [80, 83, true]);
+    frames(120);
+    assert.ok(level.buttons.some((b) => b.label === 'Play again ↺'));
 
     level.destroy();
     assert.deepEqual(Object.keys(canvas.listeners), []);
   });
 }
+
+test('start over mid-game returns to the root of the tree', () => {
+  const { level, click } = playLevel(960);
+  click('Board the ship ▶');
+  click('Yes');
+  click('Start over');
+  assert.equal(level.screen, 'intro');
+  assert.equal(level.node, level.tree);
+  assert.deepEqual(level.path, []);
+});

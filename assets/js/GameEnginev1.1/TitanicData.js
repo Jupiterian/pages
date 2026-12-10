@@ -1,35 +1,16 @@
 /**
- * Titanic passengers and the small "model" behind the Titanic GameRunner demo
- * (GameLevelTitanic.js), used at the top of the CSP lesson /ml/titanic.
+ * Titanic passengers for the "Would you survive the Titanic?" GameRunner game
+ * (GameLevelTitanic.js) at the top of the CSP lesson /ml/titanic. The game's
+ * decision tree is learned from them in TitanicTree.js.
  *
  * The rows are seaborn's `titanic` dataset (891 passengers), encoded six
  * characters per row: survived (0/1), pclass (1-3), sex (m/f), age in whole
  * years ("..": missing) and alone (0/1). Every function here is pure, so the
- * demo's numbers can be checked with `node --test tests/titanic_demo.test.mjs`.
+ * game's numbers can be checked with `node --test tests/titanic_demo.test.mjs`.
  */
 
-/** Passengers younger than this count as children in the demo. */
+/** Passengers younger than this count as children in the game. */
 export const CHILD_AGE = 13;
-
-/**
- * Below this many look-alike passengers a survival rate is noise (one 1st-class
- * girl perished: 0%), so prediction drops features until enough passengers match.
- */
-export const MIN_MATCHES = 10;
-
-/** Profile features, most important first; prediction drops them from the end. */
-export const FEATURE_ORDER = ['sex', 'pclass', 'ageGroup', 'alone'];
-
-/** Choices a demo visitor can make for each profile feature. */
-export const PROFILE_CHOICES = {
-  sex: ['female', 'male'],
-  pclass: [1, 2, 3],
-  ageGroup: ['child', 'adult'],
-  alone: [true, false],
-};
-
-/** Features a traveller could change before boarding ("Improve your chances"). */
-export const CHANGEABLE_FEATURES = ['pclass', 'alone'];
 
 const ROW_WIDTH = 6;
 
@@ -66,88 +47,10 @@ export function isCleanRow(passenger) {
   return passenger.age !== null && passenger.hasPort;
 }
 
-/** Why dropna() removes a row, or null when the row is kept. */
-export function dropReason(passenger) {
-  if (passenger.age === null) return 'missing age';
-  if (!passenger.hasPort) return 'missing port';
-  return null;
-}
-
-/** 'child' or 'adult' for a known age. */
-export function ageGroup(age) {
-  return age < CHILD_AGE ? 'child' : 'adult';
-}
-
 /** Count, survivors and survival rate (0-1) of a group of passengers. */
 export function survivalStats(passengers) {
   const survived = passengers.filter((p) => p.survived).length;
   return { count: passengers.length, survived, rate: passengers.length ? survived / passengers.length : 0 };
-}
-
-/**
- * The demo's two-question decision tree: split by sex, then by class.
- * @returns {Array<{sex:string, pclass:number, passengers:Array}>} six leaves, female first
- */
-export function treeLeaves(cleanPassengers) {
-  const leaves = [];
-  for (const sex of PROFILE_CHOICES.sex) {
-    for (const pclass of PROFILE_CHOICES.pclass) {
-      leaves.push({
-        sex,
-        pclass,
-        passengers: cleanPassengers.filter((p) => p.sex === sex && p.pclass === pclass),
-      });
-    }
-  }
-  return leaves;
-}
-
-/** True when a clean passenger matches the profile on every listed feature. */
-export function matchesProfile(passenger, profile, features) {
-  return features.every((feature) => {
-    if (feature === 'ageGroup') return ageGroup(passenger.age) === profile.ageGroup;
-    return passenger[feature] === profile[feature];
-  });
-}
-
-/**
- * Predict survival as the survival rate of look-alike passengers, dropping the
- * least important features until at least `minMatches` passengers match.
- * @returns {{rate:number, count:number, survived:number, usedFeatures:string[], droppedFeatures:string[], matches:Array}}
- */
-export function predictSurvival(cleanPassengers, profile, minMatches = MIN_MATCHES) {
-  for (let used = FEATURE_ORDER.length; used >= 1; used--) {
-    const usedFeatures = FEATURE_ORDER.slice(0, used);
-    const matches = cleanPassengers.filter((p) => matchesProfile(p, profile, usedFeatures));
-    if (matches.length >= minMatches || used === 1) {
-      return {
-        ...survivalStats(matches),
-        usedFeatures,
-        droppedFeatures: FEATURE_ORDER.slice(used),
-        matches,
-      };
-    }
-  }
-  throw new Error('FEATURE_ORDER must list at least one feature');
-}
-
-/**
- * The single change to a changeable feature that raises predicted survival most.
- * @returns {{feature:string, value:*, prediction:Object}|null} null when no change helps
- */
-export function bestImprovement(cleanPassengers, profile, changeable = CHANGEABLE_FEATURES) {
-  const current = predictSurvival(cleanPassengers, profile).rate;
-  let best = null;
-  for (const feature of changeable) {
-    for (const value of PROFILE_CHOICES[feature]) {
-      if (value === profile[feature]) continue;
-      const prediction = predictSurvival(cleanPassengers, { ...profile, [feature]: value });
-      if (prediction.rate > current && (!best || prediction.rate > best.prediction.rate)) {
-        best = { feature, value, prediction };
-      }
-    }
-  }
-  return best;
 }
 
 // seaborn titanic, generated from sns.load_dataset('titanic'); do not edit by hand.
