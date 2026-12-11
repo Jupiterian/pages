@@ -1,5 +1,5 @@
 /**
- * Base class for the canvas-drawn demos in the /ml/titanic ML lesson
+ * Base class for the canvas-drawn demos in the /ml/intro lesson
  * (GameLevelLineFit, GameLevelTrainingLoop, GameLevelSupervised and
  * GameLevelDataLeakage). Each demo draws the whole canvas from update(), so the
  * GameRunner's pause and stop controls work as for any level. This class owns

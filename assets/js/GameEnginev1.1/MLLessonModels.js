@@ -1,5 +1,5 @@
 /**
- * The small models behind the GameRunner demos in the /ml/titanic ML lesson:
+ * The small models behind the GameRunner demos in the /ml/intro lesson:
  * a least-squares line trained by gradient descent, k-nearest neighbours,
  * k-means clustering and polynomial curve fitting. Pure functions with seeded
  * data, so every visit (and every test) sees the same points. Tested by

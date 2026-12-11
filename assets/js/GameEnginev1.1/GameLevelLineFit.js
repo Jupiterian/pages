@@ -5,7 +5,7 @@ import { centeredGradientStep, leastSquaresLine, makeLineData, meanSquaredError,
  * Watch a model train: a line starts flat and gradient descent nudges it
  * towards the least-squares regression line (LSRL), while the loss (MSE)
  * curve beside it falls over the epochs. Plays on a loop; the Replay button
- * starts over. Shown under the "How does a model learn?" table in /ml/titanic.
+ * starts over. Shown under the "How does a model learn?" table in /ml/intro.
  */
 export const LEARNING_RATE = 0.04;
 export const EPOCHS = 60;

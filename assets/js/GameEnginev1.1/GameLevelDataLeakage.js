@@ -7,7 +7,7 @@ import { curveError, fitPolynomial, makeCurveData, truePattern } from './MLLesso
  * degree) lets it bend through every point. The test set is the fair check,
  * unless it leaks into training: then the test error looks perfect, and only
  * brand-new "museum night" data shows what the model really learned. Shown
- * under the data leakage paragraphs in /ml/titanic.
+ * under the data leakage paragraphs in /ml/intro.
  */
 export const FIRST_DEGREE = 3;
 /** Average miss (root mean squared error) at which a bar fills its track. */

@@ -9,7 +9,7 @@ import {
  * 1. Predict → 2. Evaluate → 3. Adjust, or presses Train to repeat the loop
  * until the error is small enough. Three learning rates show steps that are
  * too small, just right and so big that the loss explodes. Shown under the
- * training flowchart in /ml/titanic.
+ * training flowchart in /ml/intro.
  */
 export const LEARNING_RATES = [
   { id: 'tiny', label: 'Tiny steps', rate: 0.003, epochsPerFrame: 3 },

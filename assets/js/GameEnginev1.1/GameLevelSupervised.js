@@ -9,7 +9,7 @@ import {
  * mystery fruit that k-nearest neighbours classifies from its 5 closest
  * labelled fruit. Unsupervised: the labels are hidden, and k-means finds three
  * groups on its own, without being able to name them. Shown under the
- * "Supervised vs. Unsupervised Learning" table in /ml/titanic.
+ * "Supervised vs. Unsupervised Learning" table in /ml/intro.
  */
 export const NEIGHBORS = 5;
 export const FIRST_SEED = 4;

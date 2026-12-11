@@ -1,4 +1,4 @@
-// GameRunner demos in the /ml/titanic ML lesson: the models must behave as the
+// GameRunner demos in the /ml/intro lesson: the models must behave as the
 // lesson text says (training reaches the LSRL, k-means finds the fruit, a
 // leaked test set looks perfect), and every level must play on a canvas at
 // desktop and phone widths with all of its buttons inside the canvas.
